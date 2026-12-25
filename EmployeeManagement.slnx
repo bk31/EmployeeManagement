@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/EmployeeManagement.Domain/">
+    <Project Path="EmployeeManagement.Domain/EmployeeManagement.Domain.csproj" />
+  </Folder>
+  <Folder Name="/EmployeeManagement.RepositoryLayer/">
+    <Project Path="EmployeeManagement.RepositoryLayer/EmployeeManagement.RepositoryLayer.csproj" />
+  </Folder>
+  <Folder Name="/EmployeeManagement.ServiceLayer/">
+    <Project Path="EmployeeManagement.ServiceLayer/EmployeeManagement.ServiceLayer.csproj" />
+  </Folder>
+  <Project Path="EmployeeManagement/EmployeeManagement.WebAPI.csproj" />
+</Solution>
