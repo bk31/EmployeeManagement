@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/.github/" />
+  <Folder Name="/.github/workflows/">
+    <File Path="employee-ci.yml" />
+  </Folder>
   <Folder Name="/EmployeeManagement.Domain/">
     <Project Path="EmployeeManagement.Domain/EmployeeManagement.Domain.csproj" />
   </Folder>
