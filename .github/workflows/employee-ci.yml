@@ -4,7 +4,6 @@ name: EmployeeManagement-CI
 on:
   push:
     branches:
-      - main
       - develop
 
   pull_request:
@@ -25,24 +24,35 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Checkout source code
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Setup .NET 10 SDK
-      - name: Setup .NET
+      - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      # Restore dependencies
+      - name: Verify Solution
+        run: |
+          if [ ! -f "${{ env.SOLUTION_FILE }}" ]; then
+            echo "Solution file not found!"
+            find . -name "*.sln" -o -name "*.slnx"
+            exit 1
+          fi
+
       - name: Restore Packages
         run: dotnet restore "${{ env.SOLUTION_FILE }}"
 
-      # Build solution
       - name: Build Solution
-        run: dotnet build "${{ env.SOLUTION_FILE }}" -c Release --no-restore
+        run: |
+          dotnet build "${{ env.SOLUTION_FILE }}" \
+            --configuration Release \
+            --no-restore
 
-      # Run unit tests
       - name: Run Unit Tests
-        run: dotnet test "${{ env.SOLUTION_FILE }}" -c Release --no-build --no-restore
+        run: |
+          dotnet test "${{ env.SOLUTION_FILE }}" \
+            --configuration Release \
+            --no-build \
+            --no-restore \
+            --logger "console;verbosity=normal"
