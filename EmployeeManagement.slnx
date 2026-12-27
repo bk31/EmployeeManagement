@@ -3,6 +3,7 @@
   <Folder Name="/.github/workflows/">
     <File Path="azure-deploy.yml" />
     <File Path="employee-ci.yml" />
+    <File Path="employee-management-cd.yml" />
   </Folder>
   <Folder Name="/EmployeeManagement.Domain/">
     <Project Path="EmployeeManagement.Domain/EmployeeManagement.Domain.csproj" />
