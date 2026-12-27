@@ -1,0 +1,122 @@
+
+name: EmployeeManagement-CD
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  SOLUTION_FILE: 'EmployeeManagement.slnx'
+  AZURE_WEBAPP_NAME: 'employee-management-api-htbqgcbmaugkcabh'
+
+jobs:
+
+  # BUILD AND TEST
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # Checkout source code
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # Check repository structure
+      - name: Check Repository Structure
+        run: |
+          echo "Current directory:"
+          pwd
+
+          echo "Solution files:"
+          find . \( -name "*.sln" -o -name "*.slnx" \)
+
+          echo "Project files:"
+          find . -name "*.csproj"
+
+      # Install .NET 10 SDK
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # Restore NuGet packages
+      - name: Restore Packages
+        run: dotnet restore "${{ env.SOLUTION_FILE }}"
+
+      # Build solution
+      - name: Build Solution
+        run: dotnet build "${{ env.SOLUTION_FILE }}" -c Release --no-restore
+
+      # Run unit tests
+      - name: Run Unit Tests
+        run: dotnet test "${{ env.SOLUTION_FILE }}" -c Release --no-build --no-restore
+
+      # Locate and publish Web API
+      - name: Publish Web API
+        shell: bash
+        run: |
+          API_PROJECT=$(find . -type f \
+            -name "EmployeeManagement.WebAPI.csproj" \
+            -not -path "*/bin/*" \
+            -not -path "*/obj/*" \
+            -print -quit)
+
+          if [ -z "$API_PROJECT" ]; then
+            echo "ERROR: EmployeeManagement.WebAPI.csproj not found!"
+            exit 1
+          fi
+
+          echo "Publishing project: $API_PROJECT"
+
+          dotnet publish "$API_PROJECT" \
+            -c Release \
+            --no-restore \
+            -o "$GITHUB_WORKSPACE/publish"
+
+      # Upload deployment artifact
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: employee-api
+          path: ./publish/
+          if-no-files-found: error
+
+  # DEPLOY TO AZURE
+  deploy:
+    name: Deploy to Azure
+    needs: build-and-test
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # Download published artifact
+      - name: Download Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: employee-api
+          path: ./publish/
+
+      # Azure authentication using OIDC
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Deploy to Azure App Service
+      - name: Deploy to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: ./publish/
