@@ -1,34 +1,58 @@
 
-name: EmployeeManagement CI
+name: EmployeeManagement-CI
 
 on:
   push:
-    branches: [main, develop]
+    branches:
+      - develop
 
   pull_request:
-    branches: [main, develop]
+    branches:
+      - main
+      - develop
 
 permissions:
   contents: read
 
+env:
+  DOTNET_VERSION: '10.0.x'
+  SOLUTION_FILE: 'EmployeeManagement.slnx'
+
 jobs:
   build:
+    name: Build and Test
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout Code
         uses: actions/checkout@v4
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore packages
-        run: dotnet restore EmployeeManagement.slnx
+      - name: Verify Solution
+        run: |
+          if [ ! -f "${{ env.SOLUTION_FILE }}" ]; then
+            echo "Solution file not found!"
+            find . -name "*.sln" -o -name "*.slnx"
+            exit 1
+          fi
 
-      - name: Build solution
-        run: dotnet build EmployeeManagement.slnx --configuration Release --no-restore
+      - name: Restore Packages
+        run: dotnet restore "${{ env.SOLUTION_FILE }}"
 
-      - name: Run tests
-        run: dotnet test EmployeeManagement.slnx --configuration Release --no-build
+      - name: Build Solution
+        run: |
+          dotnet build "${{ env.SOLUTION_FILE }}" \
+            --configuration Release \
+            --no-restore
+
+      - name: Run Unit Tests
+        run: |
+          dotnet test "${{ env.SOLUTION_FILE }}" \
+            --configuration Release \
+            --no-build \
+            --no-restore \
+            --logger "console;verbosity=normal"

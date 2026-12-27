@@ -6,62 +6,75 @@ on:
     branches:
       - main
 
-  pull_request:
-    branches:
-      - main
-
 permissions:
   contents: read
   id-token: write
 
 env:
   DOTNET_VERSION: '10.0.x'
-  SOLUTION_FILE: 'EmployeeManagement.slnx'
-  AZURE_WEBAPP_NAME: 'employee-management-api-htbqgcbmaugkcabh'
+  AZURE_WEBAPP_NAME: 'employee-management-api'
+  AZURE_RESOURCE_GROUP: 'rg-employee-management'
 
 jobs:
 
   build-and-test:
-    name: Build and Test
+    name: Build, Test and Publish
     runs-on: ubuntu-latest
 
     steps:
-      # Checkout source code
+
+      # 1. Checkout source code
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # Debug repository structure
-      - name: Check Repository Structure
-        run: |
-          echo "Current directory:"
-          pwd
-
-          echo "Solution files:"
-          find . \( -name "*.sln" -o -name "*.slnx" \)
-
-          echo "Project files:"
-          find . -name "*.csproj"
-
-      # Install .NET 10 SDK
+      # 2. Setup .NET 10
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      # Restore dependencies
+      # 3. Locate solution file
+      - name: Locate Solution
+        id: solution
+        shell: bash
+        run: |
+          SOLUTION=$(find . -maxdepth 3 -type f \
+            -name "EmployeeManagement.slnx" \
+            -not -path "*/bin/*" \
+            -not -path "*/obj/*" \
+            -print -quit)
+
+          if [ -z "$SOLUTION" ]; then
+            echo "ERROR: Solution file not found"
+            exit 1
+          fi
+
+          echo "Solution: $SOLUTION"
+          echo "path=$SOLUTION" >> "$GITHUB_OUTPUT"
+
+      # 4. Restore packages
       - name: Restore Packages
-        run: dotnet restore "${{ env.SOLUTION_FILE }}"
+        run: |
+          dotnet restore "${{ steps.solution.outputs.path }}"
 
-      # Build solution
+      # 5. Build solution
       - name: Build Solution
-        run: dotnet build "${{ env.SOLUTION_FILE }}" -c Release --no-restore
+        run: |
+          dotnet build "${{ steps.solution.outputs.path }}" \
+            --configuration Release \
+            --no-restore
 
-      # Run unit tests
+      # 6. Run unit tests
       - name: Run Unit Tests
-        run: dotnet test "${{ env.SOLUTION_FILE }}" -c Release --no-build --no-restore
+        run: |
+          dotnet test "${{ steps.solution.outputs.path }}" \
+            --configuration Release \
+            --no-build \
+            --no-restore
 
-      # Locate and publish Web API
-      - name: Publish Web API
+      # 7. Locate Web API project
+      - name: Locate Web API
+        id: api
         shell: bash
         run: |
           API_PROJECT=$(find . -type f \
@@ -71,19 +84,24 @@ jobs:
             -print -quit)
 
           if [ -z "$API_PROJECT" ]; then
-            echo "ERROR: EmployeeManagement.WebAPI.csproj not found!"
+            echo "ERROR: Web API project not found"
+            find . -name "*.csproj"
             exit 1
           fi
 
-          echo "Publishing: $API_PROJECT"
+          echo "Web API: $API_PROJECT"
+          echo "path=$API_PROJECT" >> "$GITHUB_OUTPUT"
 
-          dotnet publish "$API_PROJECT" \
-            -c Release \
+      # 8. Publish Web API
+      - name: Publish Web API
+        run: |
+          dotnet publish "${{ steps.api.outputs.path }}" \
+            --configuration Release \
             --no-restore \
-            -o "$GITHUB_WORKSPACE/publish"
+            --output "${{ github.workspace }}/publish"
 
-      # Upload deployment artifact
-      - name: Upload Artifact
+      # 9. Upload artifact
+      - name: Upload Deployment Artifact
         uses: actions/upload-artifact@v4
         with:
           name: employee-api
@@ -91,22 +109,23 @@ jobs:
           if-no-files-found: error
 
   deploy:
-    name: Deploy to Azure
+    name: Deploy to Azure App Service
     needs: build-and-test
-
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
     runs-on: ubuntu-latest
 
+    environment:
+      name: production
+
     steps:
-      # Download published artifact
+
+      # 10. Download artifact
       - name: Download Artifact
         uses: actions/download-artifact@v4
         with:
           name: employee-api
           path: ./publish/
 
-      # Login to Azure using OIDC
+      # 11. Azure OIDC login
       - name: Azure Login
         uses: azure/login@v2
         with:
@@ -114,7 +133,19 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # Deploy to Azure App Service
+      # 12. Verify Azure account and App Service
+      - name: Verify Azure Subscription
+        shell: bash
+        run: |
+          az account show --output table
+
+          az webapp show \
+            --name "${{ env.AZURE_WEBAPP_NAME }}" \
+            --resource-group "${{ env.AZURE_RESOURCE_GROUP }}" \
+            --query "{name:name,state:state}" \
+            --output table
+
+      # 13. Deploy API
       - name: Deploy to Azure App Service
         uses: azure/webapps-deploy@v3
         with:

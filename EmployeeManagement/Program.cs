@@ -18,15 +18,21 @@ builder.Services.AddHealthChecks();
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();
+
 app.UseMiddleware<ExceptionMiddleware>();
-if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }
+
+// Enable Swagger
+app.UseSwagger();
+app.UseSwaggerUI();
+
 app.UseSerilogRequestLogging();
 app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 app.MapHealthChecks("/health");
+
 app.Run();
 
 public partial class Program { }
-
