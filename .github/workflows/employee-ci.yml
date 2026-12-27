@@ -1,34 +1,48 @@
 
-name: EmployeeManagement CI
+name: EmployeeManagement-CI
 
 on:
   push:
-    branches: [main, develop]
+    branches:
+      - main
+      - develop
 
   pull_request:
-    branches: [main, develop]
+    branches:
+      - main
+      - develop
 
 permissions:
   contents: read
 
+env:
+  DOTNET_VERSION: '10.0.x'
+  SOLUTION_FILE: 'EmployeeManagement.slnx'
+
 jobs:
   build:
+    name: Build and Test
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      # Checkout source code
+      - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Setup .NET 10
+      # Setup .NET 10 SDK
+      - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore packages
-        run: dotnet restore EmployeeManagement.slnx
+      # Restore dependencies
+      - name: Restore Packages
+        run: dotnet restore "${{ env.SOLUTION_FILE }}"
 
-      - name: Build solution
-        run: dotnet build EmployeeManagement.slnx --configuration Release --no-restore
+      # Build solution
+      - name: Build Solution
+        run: dotnet build "${{ env.SOLUTION_FILE }}" -c Release --no-restore
 
-      - name: Run tests
-        run: dotnet test EmployeeManagement.slnx --configuration Release --no-build
+      # Run unit tests
+      - name: Run Unit Tests
+        run: dotnet test "${{ env.SOLUTION_FILE }}" -c Release --no-build --no-restore
