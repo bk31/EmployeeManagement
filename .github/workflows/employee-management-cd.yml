@@ -114,7 +114,21 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      # Deploy to Azure App Service
+    - name: Verify Azure Subscription
+      run: |
+        echo "Checking Azure authentication..."
+
+        az account show \
+          --query "{name:name,id:id,tenantId:tenantId}" \
+          --output table
+
+        echo "Checking App Service..."
+
+        az webapp show \
+          --name "${{ env.AZURE_WEBAPP_NAME }}" \
+          --query "{name:name,state:state,resourceGroup:resourceGroup}" \
+          --output table
+
       - name: Deploy to Azure App Service
         uses: azure/webapps-deploy@v3
         with:
